@@ -25,6 +25,14 @@
             user = { inherit (config.user) name email; };
             alias = {
               aliases = "config --get-regexp ^alias\.";
+              co = "checkout";
+              st = "status -sb";
+              suk = "stash -uk";
+              last = "log -1 HEAD";
+              fap = "fetch --all --prune --tags";
+              ir = "rebase -i HEAD~";
+              ll = "log --oneline";
+              graph = "log --all --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%ci) %C(bold blue)<%an>%Creset'";
               branches = "branch -a --format='%(HEAD) %(color:yellow)%(refname:short)%(color:reset) - %(contents:subject) %(color:blue)(%(committerdate:short)) [%(authorname)]'";
               logs = "log --pretty=format:'%C(auto)%h%C(reset) %C(cyan)%ad%C(auto)%d%C(reset) %s %C(blue)[%cn]%C(reset)' --date=short-local --ext-diff";
               save = "!git add -A && git commit -m 'chore: savepoint'";
