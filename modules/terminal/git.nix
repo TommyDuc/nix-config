@@ -40,6 +40,7 @@
               nuke = "!git reset --hard && git clean -fdx";
             };
             branch.sort = "-committerdate";
+            cola.spellcheck = false;
             column.ui = "auto";
             core = {
               autocrlf = "input";
