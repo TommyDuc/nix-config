@@ -55,6 +55,7 @@
             fetch = {
               prune = true;
               pruneTags = true;
+              fsckObjects = true;
             };
             help.autocorrect = "prompt";
             init.defaultBranch = "main";
@@ -76,6 +77,7 @@
             rebase = {
               autoSquash = true;
               autoStash = true;
+            receive.fsckObjects = true;
               updateRefs = true;
             };
             rerere = {
@@ -86,6 +88,7 @@
           };
         };
         difftastic = {
+            transfer.fsckObjects = true;
           enable = true;
           git = {
             enable = true;
