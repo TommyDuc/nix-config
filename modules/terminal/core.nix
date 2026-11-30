@@ -22,6 +22,7 @@
           tere
           tree
           viddy
+          watchexec
           wl-clipboard
           xclip
           xh
