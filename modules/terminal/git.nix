@@ -44,6 +44,7 @@
             column.ui = "auto";
             core = {
               autocrlf = "input";
+              editor = "nvim";
               ignorecase = false;
             };
             diff = {
@@ -54,10 +55,11 @@
               renames = "copy";
             };
             fetch = {
+              fsckObjects = true;
               prune = true;
               pruneTags = true;
-              fsckObjects = true;
             };
+            gui.editor = "alacritty -e nvim";
             help.autocorrect = "prompt";
             init.defaultBranch = "main";
             log = {
@@ -75,10 +77,10 @@
               autoSetupRemote = true;
               followTags = true;
             };
+            receive.fsckObjects = true;
             rebase = {
               autoSquash = true;
               autoStash = true;
-            receive.fsckObjects = true;
               updateRefs = true;
             };
             rerere = {
@@ -86,10 +88,10 @@
               enabled = true;
             };
             tag.sort = "version:refname";
+            transfer.fsckObjects = true;
           };
         };
         difftastic = {
-            transfer.fsckObjects = true;
           enable = true;
           git = {
             enable = true;

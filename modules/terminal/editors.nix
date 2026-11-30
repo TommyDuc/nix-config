@@ -1,4 +1,9 @@
 {
+  flake.modules.nixos.terminal.programs.neovim = {
+    enable = true;
+    defaultEditor = true;
+  };
+
   flake.modules.homeManager.terminal =
     { pkgs, ... }:
     let
@@ -105,6 +110,8 @@
         "nvim/cspell.json".source = ./nvim/cspell.json;
         "nvim/markdownlint.jsonc".source = ./nvim/markdownlint.jsonc;
       };
+
+      home.sessionVariables.VISUAL = "nvim";
 
       home.shellAliases = {
         gnvim = "alacritty -e nvim";
