@@ -26,7 +26,17 @@ require("mini.bracketed").setup()
 
 require("mini.trailspace").setup()
 
-require("mini.notify").setup()
+local notify = require("mini.notify")
+notify.setup({
+	content = {
+		-- basedpyright reports progress on every keystroke
+		sort = function(notif_arr)
+			return notify.default_sort(vim.tbl_filter(function(notif)
+				return not vim.startswith(notif.msg, "basedpyright")
+			end, notif_arr))
+		end,
+	},
+})
 
 require("mini.tabline").setup()
 
