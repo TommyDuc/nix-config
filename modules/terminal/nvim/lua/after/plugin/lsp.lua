@@ -98,7 +98,7 @@ blink.setup({
 	},
 	keymap = {
 		preset = "none",
-		["<Tab>"] = {
+		["<C-n>"] = {
 			function(cmp)
 				if cmp.is_visible() then
 					return cmp.select_next()
@@ -108,7 +108,7 @@ blink.setup({
 			end,
 			"fallback",
 		},
-		["<S-Tab>"] = { "select_prev", "fallback" },
+		["<C-p>"] = { "select_prev", "fallback" },
 		["<C-Space>"] = { "show", "show_documentation", "hide_documentation" },
 		["<CR>"] = { "accept", "fallback" },
 		["<C-j>"] = { "snippet_forward", "fallback" },
