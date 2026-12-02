@@ -1,20 +1,4 @@
-require("gitlinker").setup({
-	-- ~/.ssh/config maps bitbucket.org -> ssh.bitbucket.org, which gitlinker resolves via `ssh -G`
-	router = {
-		browse = {
-			["^ssh%.bitbucket%.org"] = "https://bitbucket.org/"
-				.. "{_A.ORG}/{_A.REPO}/src/{_A.REV}/{_A.FILE}"
-				.. "#lines-{_A.LSTART}"
-				.. "{(_A.LEND > _A.LSTART and (':' .. _A.LEND) or '')}",
-		},
-		blame = {
-			["^ssh%.bitbucket%.org"] = "https://bitbucket.org/"
-				.. "{_A.ORG}/{_A.REPO}/annotate/{_A.REV}/{_A.FILE}"
-				.. "#lines-{_A.LSTART}"
-				.. "{(_A.LEND > _A.LSTART and (':' .. _A.LEND) or '')}",
-		},
-	},
-})
+require("gitlinker").setup()
 
 vim.keymap.set({ "n", "v" }, "<leader>gy", "<cmd>GitLink<cr>", { desc = "Yank git link on remote" })
 vim.keymap.set({ "n", "v" }, "<leader>gY", "<cmd>GitLink!<cr>", { desc = "Open git link on remote" })

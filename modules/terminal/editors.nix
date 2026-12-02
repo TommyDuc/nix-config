@@ -41,12 +41,12 @@
 
       linrongbin-gitlinker-nvim = pkgs.vimUtils.buildVimPlugin {
         pname = "gitlinker.nvim";
-        version = "2026-01-01";
+        version = "2026-11-17";
         src = pkgs.fetchFromGitHub {
           owner = "linrongbin16";
           repo = "gitlinker.nvim";
-          rev = "b710fe0e0c997236104f43db49905ab67f8d1f64";
-          hash = "sha256-Oh9/AIE5rskv1BgZN2mOmb9QpfX/XBiMnfDDxZBqIF8=";
+          rev = "e035542b103876f7ecafaf5c7f1ff4764ca6ff55";
+          hash = "sha256-Eo9tkrN5bZY1vY9bJHO2N9RbrsspSFWFqlbMfeKXdDk=";
         };
         nvimRequireCheck = "gitlinker";
       };
