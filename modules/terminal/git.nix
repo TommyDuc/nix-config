@@ -140,10 +140,10 @@
         zsh.initContent = ''
           meldiff() {
             if [[ -z ''${1:-} ]]; then
-              echo "usage: meldiff <ref>" >&2
+              echo "usage: meldiff <recent_ref> [older_ref]" >&2
               return 1
             fi
-            git --no-pager difftool -t meld -d "$1~1" "$1" || return 1
+            git --no-pager difftool -t meld -d "''${2:-$1~1}" "$1" || return 1
           }
         '';
       };
