@@ -39,29 +39,6 @@
         dependencies = [ coop-nvim ];
       };
 
-      graph-view-yaml-parser = pkgs.vimUtils.buildVimPlugin {
-        pname = "graph_view_yaml_parser";
-        version = "2026-01-01";
-        src = pkgs.fetchFromGitHub {
-          owner = "Owen-Dechow";
-          repo = "graph_view_yaml_parser";
-          rev = "ecc5ba0a0b8c3a6eb3e7fa5a2caeeee2263729c3";
-          hash = "sha256-nZyAHAoulTLwq4IVLlWd0kZ9je+9Upe7jY3apAt3anw=";
-        };
-      };
-
-      nvim-json-graph-view = pkgs.vimUtils.buildVimPlugin {
-        pname = "nvim_json_graph_view";
-        version = "2026-01-01";
-        src = pkgs.fetchFromGitHub {
-          owner = "Owen-Dechow";
-          repo = "nvim_json_graph_view";
-          rev = "b14fde46fcf1a75338977af8cc65c174ef94582e";
-          hash = "sha256-PbP1CF0Zri7fsZRyTRG8gPzn5k42gTHujdIq5hfyOZ0=";
-        };
-        dependencies = [ graph-view-yaml-parser ];
-      };
-
       linrongbin-gitlinker-nvim = pkgs.vimUtils.buildVimPlugin {
         pname = "gitlinker.nvim";
         version = "2026-01-01";
@@ -96,7 +73,6 @@
           linrongbin-gitlinker-nvim
           marks-nvim
           mini-nvim
-          nvim-json-graph-view
           nvim-lint
           nvim-lspconfig
           nvim-treesitter.withAllGrammars
