@@ -143,7 +143,7 @@
               echo "usage: meldiff <ref>" >&2
               return 1
             fi
-            git difftool -t meld -d "$1~1" "$1" || return 1
+            git --no-pager difftool -t meld -d "$1~1" "$1" || return 1
           }
         '';
       };
