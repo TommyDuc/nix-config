@@ -7,6 +7,15 @@
   flake.modules.homeManager.terminal =
     { pkgs, ... }:
     let
+      # Plugins pinned by hand because nixpkgs does not package them. The
+      # exception is gitlinker.nvim: `vimPlugins.gitlinker-nvim` is the
+      # unmaintained ruifm original, while the config uses the linrongbin16 fork.
+      #
+      # `nix flake update` never moves these. To update one, replace its `rev`,
+      # `hash` and `version` (or run the `update-nvim-plugins` OpenCode skill):
+      #
+      #   curl -s https://api.github.com/repos/<owner>/<repo>/commits/HEAD | jq -r '.sha, .commit.committer.date'
+      #   nix flake prefetch --json github:<owner>/<repo>/<sha> | jq -r .hash
       coop-nvim = pkgs.vimUtils.buildVimPlugin {
         pname = "coop.nvim";
         version = "2026-01-01";
