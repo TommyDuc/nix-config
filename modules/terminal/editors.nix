@@ -18,23 +18,23 @@
       #   nix flake prefetch --json github:<owner>/<repo>/<sha> | jq -r .hash
       coop-nvim = pkgs.vimUtils.buildVimPlugin {
         pname = "coop.nvim";
-        version = "2026-01-01";
+        version = "2026-11-11";
         src = pkgs.fetchFromGitHub {
           owner = "gregorias";
           repo = "coop.nvim";
-          rev = "26df3be54846ed44b5a9d7749f7780049931b8a8";
-          hash = "sha256-Kntwgxjr1skuxE7rOEeLip4OzOAs+YNx6DcPNkTMUwI=";
+          rev = "ce1b286857412dc15cdac8e7e1637375fd5adddd";
+          hash = "sha256-BifuLUAkDjZOkJag/fqNQMqs+zKaLfVkqudqK6vOjMs=";
         };
       };
 
       coerce-nvim = pkgs.vimUtils.buildVimPlugin {
         pname = "coerce.nvim";
-        version = "4.1.0";
+        version = "5.1.1";
         src = pkgs.fetchFromGitHub {
           owner = "gregorias";
           repo = "coerce.nvim";
-          rev = "b7927c42bd7f3adaae5f5dcf86a89140d5d80430";
-          hash = "sha256-Pd++sslfMn5ZYQowiCMkcyVpyHGZ/qtNlsaacbutDcY=";
+          rev = "1d0b987b02280ec03dc82f7a94acad4361eb8163";
+          hash = "sha256-FcLTf48sk6i1dZjS6kRsUXM8oP43Y1Ch8L83BqYERxE=";
         };
         dependencies = [ coop-nvim ];
       };
