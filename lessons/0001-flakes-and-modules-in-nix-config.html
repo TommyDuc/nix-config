@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 0001 — Flakes &amp; the Module System</title>
+  <link rel="stylesheet" href="./assets/style.css">
+</head>
+<body>
+  <nav class="course-nav">
+    <span class="nav-title">nix-config Course</span>
+    <a href="./0001-flakes-and-modules-in-nix-config.html"><strong>0001: Flakes &amp; Modules</strong></a>
+    <a href="./0002-where-flake-nix-comes-from.html">0002: Where flake.nix Comes From</a>
+    <a href="./reference/glossary.html">Glossary</a>
+  </nav>
+
+  <main>
+    <header class="lesson-header">
+      <p class="lesson-kicker">Lesson 0001 &middot; Foundations</p>
+      <h1>Flakes &amp; the Module System</h1>
+      <p class="subtitle">How your 58-line <code>flake.nix</code> turns pinned inputs and separate files into a complete NixOS machine.</p>
+    </header>
+
+    <div class="callout">
+      <div class="callout-title">Why This Matters for Your Mission</div>
+      <p>Before you can extend this repo or spin up homelab hosts and test VMs, you need a rock-solid mental model of two mechanisms everything here builds on: <strong>how a flake evaluates</strong> and <strong>how Nix modules merge</strong>.</p>
+    </div>
+
+    <h2>1. A Flake Is Just <code>inputs</code> &rarr; <code>outputs</code></h2>
+    <p>
+      In classic NixOS, rebuilding depended on mutable system channels (<code>nix-channel --update</code>).
+      A <a href="https://nix.dev/concepts/flakes.html" target="_blank" rel="noopener">Nix Flake</a> replaces channels with a single entry point, <code>flake.nix</code>, containing two core attributes:
+    </p>
+    <ul>
+      <li><strong><code>inputs</code></strong>: external dependencies (like <code>nixpkgs</code> or <code>home-manager</code>). Exact Git commits are locked in <code>flake.lock</code> so every rebuild—on your laptop or a future homelab VM—gets identical packages.</li>
+      <li><strong><code>outputs</code></strong>: a function that receives those <code>inputs</code> and returns the things this repo builds (such as <code>nixosConfigurations.tommy-thinkpad</code>).</li>
+    </ul>
+
+    <pre><code># From your /home/tommy/projects/nix-config/flake.nix
+{
+  outputs = inputs:
+    inputs.flake-parts.lib.mkFlake { inherit inputs; }
+      (inputs.import-tree ./modules);
+
+  inputs = {
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    import-tree.url = "github:denful/import-tree";
+    # ...
+  };
+}</code></pre>
+    <p class="code-caption">Excerpt of <code>flake.nix</code>. Notice the top comment in the real file: <code>DO-NOT-EDIT</code> (we will cover how <code>flake-file</code> generates it in Lesson 0002).</p>
+
+    <p>
+      Notice <code>inputs.nixpkgs.follows = "nixpkgs";</code> inside <code>home-manager</code>.
+      Without it, <code>home-manager</code> would fetch its own pinned copy of <code>nixpkgs</code>.
+      With <code>follows</code>, it reuses your root <code>nixpkgs</code>—saving disk space, evaluation time, and preventing version mismatches
+      (<a href="https://nixos.org/manual/nix/stable/command-ref/new-cli/nix3-flake.html" target="_blank" rel="noopener">Nix Flake Manual</a>).
+    </p>
+
+    <h3>The One Rule That Trips Everyone Up: Git Tracking</h3>
+    <p>
+      Flakes enforce <strong>pure evaluation</strong>: Nix copies only <em>Git-tracked</em> files into <code>/nix/store</code> before evaluating
+      (<a href="https://nix.dev/concepts/flakes.html" target="_blank" rel="noopener">nix.dev</a>).
+      If you create a new file under <code>modules/</code> and forget to run <code>git add -N path/to/file.nix</code> (intent-to-add), Nix will act as if the file does not exist.
+      (This is also why we put our teaching files inside <code>lessons/</code> with its own <code>.gitignore</code> containing <code>*</code>—the repo stays spotless and Nix never wastes time copying them into the store.)
+    </p>
+
+    <h2>2. The Module System: Merging Files Without Conflicts</h2>
+    <p>
+      Your <code>flake.nix</code> does not list any hosts or packages directly. Instead, line 4 hands control to
+      <a href="https://flake.parts/" target="_blank" rel="noopener"><code>flake-parts</code></a> and <code>import-tree ./modules</code>.
+      Why? Because the <a href="https://nix.dev/tutorials/module-system/" target="_blank" rel="noopener">NixOS Module System</a> knows how to <strong>merge</strong> many small files into one final configuration:
+    </p>
+
+    <div class="diagram">  modules/desktop/web-browser.nix ──┐
+  modules/terminal/git.nix        ──┼──▶ Module System merges attribute sets &amp; lists
+  modules/hosts/tommy-thinkpad/   ──┘           │
+                                                ▼
+                                   nixosConfigurations.tommy-thinkpad</div>
+
+    <p>
+      Every module is either a plain attribute set <code>{ ... }</code> or a function taking arguments like <code>{ config, lib, pkgs, ... }: { ... }</code>.
+      When multiple files define the same option (<a href="https://nixos.org/manual/nixos/stable/#sec-writing-modules" target="_blank" rel="noopener">NixOS Manual</a>):
+    </p>
+    <ul>
+      <li><strong>Lists concatenate</strong> (e.g., five different files can all add packages to <code>environment.systemPackages</code>).</li>
+      <li><strong>Attribute sets merge recursively</strong> (e.g., two files can set different keys under <code>services.*</code>).</li>
+      <li><strong>Conflicting single values error out</strong> (e.g., two files setting different hostnames), protecting you from silent overrides unless you explicitly use <code>lib.mkDefault</code> or <code>lib.mkForce</code>.</li>
+    </ul>
+
+    <p>
+      This repo uses that exact same module-merging engine at <strong>two levels</strong>: first at the <em>flake level</em> (via <code>flake-parts</code>) to assemble modules from <code>./modules</code>, and second at the <em>OS/user level</em> (NixOS &amp; Home Manager) to build your machine.
+      Check the <a href="./reference/glossary.html">Glossary</a> anytime to reinforce these terms.
+    </p>
+
+    <h2>3. Retrieval Practice</h2>
+    <p>Test your recall without scrolling back up first—effortful retrieval builds long-term retention.</p>
+
+    <div class="quiz" data-quiz>
+      <div class="quiz-question" data-answer="2" data-explanation="Flakes evaluate purely against the Git tree; running git add -N registers a new file in the Git index without staging its contents.">
+        <p class="quiz-prompt">1. Why does Nix ignore a brand-new <code>.nix</code> file under <code>modules/</code> until you run <code>git add -N</code>?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Flakes require every new file to be committed.</button>
+          <button class="quiz-choice" type="button">Flakes only read files listed in flake.lock directly.</button>
+          <button class="quiz-choice" type="button">Flakes only see files tracked by Git index.</button>
+          <button class="quiz-choice" type="button">Flakes skip modules until you run nix fmt.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="0" data-explanation="Setting follows tells home-manager to share your root nixpkgs input instead of downloading and evaluating a second nixpkgs tree.">
+        <p class="quiz-prompt">2. In <code>flake.nix</code>, what does <code>inputs.nixpkgs.follows = "nixpkgs";</code> inside <code>home-manager</code> do?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Reuses the root nixpkgs instead of duplicating.</button>
+          <button class="quiz-choice" type="button">Updates nixpkgs automatically on every system rebuild.</button>
+          <button class="quiz-choice" type="button">Pins home-manager to the stable NixOS release.</button>
+          <button class="quiz-choice" type="button">Excludes nixpkgs from the generated flake.lock file.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="3" data-explanation="The NixOS module system merges list options like environment.systemPackages by concatenating them across all imported modules.">
+        <p class="quiz-prompt">3. Two NixOS modules both set <code>environment.systemPackages = [ ... ];</code>. What happens during evaluation?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Evaluation fails with a duplicate error.</button>
+          <button class="quiz-choice" type="button">The alphabetically last file wins silently.</button>
+          <button class="quiz-choice" type="button">Only the first imported list applies.</button>
+          <button class="quiz-choice" type="button">Both package lists merge together automatically.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="1" data-explanation="Line 4 passes every file auto-discovered by import-tree ./modules into flake-parts.lib.mkFlake, which merges them into the flake's outputs.">
+        <p class="quiz-prompt">4. What is the role of line 4 in your <code>flake.nix</code> (<code>mkFlake { inherit inputs; } (inputs.import-tree ./modules)</code>)?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Compiles all NixOS hosts into ISO images.</button>
+          <button class="quiz-choice" type="button">Builds flake outputs by auto-importing every module.</button>
+          <button class="quiz-choice" type="button">Downloads every input listed inside flake.lock directly.</button>
+          <button class="quiz-choice" type="button">Writes the NixOS bootloader configuration to disk.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-summary">
+        <span data-quiz-score></span>
+        <button class="quiz-reset" type="button" data-quiz-reset>Reset quiz</button>
+      </div>
+    </div>
+
+    <h2>4. Hands-On Check (2 Minutes)</h2>
+    <p>Run these two read-only commands in your repo root to see your flake's real inputs and outputs live:</p>
+    <ul class="checklist">
+      <li>
+        <input type="checkbox" id="step-1">
+        <label for="step-1">Run <code>nix flake metadata</code> — inspect the pinned revisions of <code>nixpkgs</code>, <code>home-manager</code>, and <code>flake-parts</code>, and verify <code>follows</code> in the tree.</label>
+      </li>
+      <li>
+        <input type="checkbox" id="step-2">
+        <label for="step-2">Run <code>nix eval .#nixosConfigurations --apply builtins.attrNames</code> — confirm Nix evaluates your flake and returns <code>[ "tommy-thinkpad" ]</code>.</label>
+      </li>
+    </ul>
+
+    <h2>Recommended Primary Source</h2>
+    <p>
+      Read <a href="https://nix.dev/concepts/flakes.html" target="_blank" rel="noopener">nix.dev — Flakes</a> (about 10 minutes) for the authoritative mental model of flakes and lock files.
+    </p>
+
+    <footer class="lesson-footer">
+      <p>
+        <strong>Questions or anything unclear?</strong> Ask your teacher (the agent) follow-up questions anytime—about any line of <code>flake.nix</code>, module merging edge cases, or what you saw in <code>nix flake metadata</code>. When you're ready, we'll record what stuck and move to <strong>Lesson 0002: <code>flake-file</code> &amp; <code>import-tree</code></strong>.
+      </p>
+    </footer>
+  </main>
+
+  <script src="./assets/quiz.js"></script>
+  <script src="./assets/highlight.js" defer></script>
+</body>
+</html>

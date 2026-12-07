@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Glossary — nix-config Reference</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <nav class="course-nav">
+    <span class="nav-title">nix-config Course</span>
+    <a href="../0001-flakes-and-modules-in-nix-config.html">Lesson 0001</a>
+    <a href="../0002-where-flake-nix-comes-from.html">Lesson 0002</a>
+    <a href="./glossary.html"><strong>Glossary</strong></a>
+  </nav>
+
+  <main>
+    <header class="lesson-header">
+      <p class="lesson-kicker">Quick Reference</p>
+      <h1>Glossary of Core Terms</h1>
+      <p class="subtitle">Compressed definitions used consistently across every lesson in this repository.</p>
+    </header>
+
+    <h2>Flakes &amp; Evaluation</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Term</th>
+          <th>Meaning in This Repo</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Flake</strong></td>
+          <td>A directory containing a <code>flake.nix</code> with explicit <code>inputs</code> and an <code>outputs</code> function, evaluated purely against pinned versions in <code>flake.lock</code>.</td>
+        </tr>
+        <tr>
+          <td><strong><code>inputs</code></strong></td>
+          <td>External repositories declared in <code>flake.nix</code> (e.g., <code>nixpkgs</code>, <code>home-manager</code>, <code>flake-parts</code>) and pinned to exact commits in <code>flake.lock</code>.</td>
+        </tr>
+        <tr>
+          <td><strong><code>follows</code></strong></td>
+          <td>A directive (e.g., <code>inputs.nixpkgs.follows = "nixpkgs"</code>) telling one input to reuse your root input instead of fetching a second copy.</td>
+        </tr>
+        <tr>
+          <td><strong><code>outputs</code></strong></td>
+          <td>A function <code>inputs: { ... }</code> returning what the flake provides—such as <code>nixosConfigurations.tommy-thinkpad</code>, devShells, and formatters.</td>
+        </tr>
+        <tr>
+          <td><strong>Pure Evaluation</strong></td>
+          <td>Nix flakes only see files tracked by Git (staged or intent-to-add via <code>git add -N</code>) and cannot read arbitrary untracked files or environment variables.</td>
+        </tr>
+        <tr>
+          <td><strong><code>nix eval</code></strong></td>
+          <td>Computes a value and prints it without building your system. <code>.#name</code> picks a flake output; <code>--apply f</code> passes the value through a function first, e.g. <code>nix eval .#nixosConfigurations --apply builtins.attrNames</code> lists the hosts.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Module System</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Term</th>
+          <th>Meaning in This Repo</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Module</strong></td>
+          <td>A Nix file (attribute set or function <code>{ config, lib, pkgs, ... }: { ... }</code>) that declares <code>options</code>, sets <code>config</code> values, or lists <code>imports</code>.</td>
+        </tr>
+        <tr>
+          <td><strong>Module Merging</strong></td>
+          <td>When multiple modules set the same option, the module system merges lists/attrsets automatically (e.g., <code>environment.systemPackages</code>) and raises an error on conflicting scalars unless <code>mkDefault</code>/<code>mkForce</code> is used.</td>
+        </tr>
+        <tr>
+          <td><strong><code>flake-parts</code></strong></td>
+          <td>Brings the NixOS module system to <code>flake.nix</code> itself via <code>mkFlake</code>, allowing flake outputs and <code>flake.modules</code> to be split across many files and merged.</td>
+        </tr>
+        <tr>
+          <td><strong><code>import-tree</code></strong></td>
+          <td>Automatically discovers and imports every <code>.nix</code> file under <code>./modules</code> into <code>flake-parts</code> without a manual import list.</td>
+        </tr>
+        <tr>
+          <td><strong><code>flake-file</code></strong></td>
+          <td>Generates <code>flake.nix</code> from <code>flake-file.inputs</code> and <code>flake-file.nixConfig</code> declarations scattered across feature modules (via <code>just write-flake</code>).</td>
+        </tr>
+        <tr>
+          <td><strong><code>write-flake</code></strong></td>
+          <td>The generator app. <code>just write-flake</code> runs <code>nix run .#write-flake</code>, which rewrites <code>flake.nix</code> from the modules. It does not touch <code>flake.lock</code>; the next Nix command does.</td>
+        </tr>
+        <tr>
+          <td><strong><code>check-flake-file</code></strong></td>
+          <td>A flake check that fails, printing the difference, when <code>flake.nix</code> is out of date with the modules.</td>
+        </tr>
+        <tr>
+          <td><strong><code>flakeModules.dendritic</code></strong></td>
+          <td>The upstream flake-file module imported by <code>modules/flake/dendritic.nix</code>. It supplies the <code>flake-parts</code> and <code>import-tree</code> inputs and a default <code>nixpkgs</code> URL, all with <code>lib.mkDefault</code>.</td>
+        </tr>
+        <tr>
+          <td><strong><code>/_</code> convention</strong></td>
+          <td><code>import-tree</code> skips any path containing <code>/_</code>. Use it for helper <code>.nix</code> files that are not modules.</td>
+        </tr>
+        <tr>
+          <td><strong>Aspect (Dendritic)</strong></td>
+          <td>A named slice of configuration such as <code>flake.modules.nixos.terminal</code> or <code>flake.modules.homeManager.terminal</code> that merges contributions from multiple files.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <footer class="lesson-footer">
+      <p>This glossary grows with each lesson. Print or keep it open while reading files under <code>modules/</code>.</p>
+    </footer>
+  </main>
+  <script src="../assets/highlight.js" defer></script>
+</body>
+</html>

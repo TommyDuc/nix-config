@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 0002 — Where flake.nix Comes From</title>
+  <link rel="stylesheet" href="./assets/style.css">
+</head>
+<body>
+  <nav class="course-nav">
+    <span class="nav-title">nix-config Course</span>
+    <a href="./0001-flakes-and-modules-in-nix-config.html">0001: Flakes &amp; Modules</a>
+    <a href="./0002-where-flake-nix-comes-from.html"><strong>0002: Where flake.nix Comes From</strong></a>
+    <a href="./reference/glossary.html">Glossary</a>
+  </nav>
+
+  <main>
+    <header class="lesson-header">
+      <p class="lesson-kicker">Lesson 0002 &middot; flake-file &amp; import-tree</p>
+      <h1>Where <code>flake.nix</code> Comes From</h1>
+      <p class="subtitle">Add a flake input the way this repo expects, and predict exactly what changes.</p>
+    </header>
+
+    <div class="callout">
+      <div class="callout-title">Why This Matters for Your Mission</div>
+      <p>Your homelab will need inputs this repo does not have yet. In this repo you never add them to <code>flake.nix</code>. After this lesson you will know where they go, which command regenerates the file, and how to check the result.</p>
+    </div>
+
+    <h2>1. The Problem flake-file Solves</h2>
+    <p>
+      The <code>inputs</code> part of a <code>flake.nix</code> is not full Nix. It is a restricted subset that allows no computation
+      (<a href="https://flake-file.denful.dev" target="_blank" rel="noopener">flake-file docs</a>, citing
+      <a href="https://github.com/NixOS/nix/issues/4945" target="_blank" rel="noopener">nix#4945</a>).
+      So a normal flake lists every input in one file, far from the code that uses it.
+    </p>
+    <p>
+      <strong>flake-file</strong> turns that around. Each module declares the inputs it needs as an ordinary module option,
+      <code>flake-file.inputs</code>, and a command writes <code>flake.nix</code> for you. That is why the first line of your
+      <code>flake.nix</code> says <code>DO-NOT-EDIT</code>.
+    </p>
+
+    <pre><code># modules/nix/nix-index.nix  (the whole file)
+{ inputs, ... }:
+{
+  flake-file.inputs.nix-index-database = {        # declare the input
+    url = "github:Mic92/nix-index-database";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+  flake.modules.homeManager.nix = {
+    imports = [ inputs.nix-index-database.homeModules.nix-index ];   # use it
+    programs.nix-index-database.comma.enable = true;
+  };
+}</code></pre>
+    <p class="code-caption">The input is declared on line 3 and used on line 8 of the same file.</p>
+
+    <pre><code># flake.nix, lines 40&ndash;43  (generated)
+    nix-index-database = {
+      url = "github:Mic92/nix-index-database";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };</code></pre>
+    <p class="code-caption">The generator copied the declaration here. Ten modules in this repo declare inputs this way, and <code>modules/nix/cache.nix</code> declares <code>nixConfig</code> the same way.</p>
+
+    <h3>Inputs nobody in this repo declared</h3>
+    <p>
+      Your <code>flake.nix</code> lists <code>flake-parts</code> and <code>import-tree</code>, yet no file under <code>modules/</code> declares them.
+      They come from the upstream <code>dendritic</code> module that <code>modules/flake/dendritic.nix</code> imports on line 4.
+      At the revision pinned in your <code>flake.lock</code>, that module declares
+      <a href="https://github.com/denful/flake-file/blob/14e9d8273253aaa23477b3b2ac039db6922f307a/modules/dendritic/dendritic.nix" target="_blank" rel="noopener"><code>flake-parts</code></a>,
+      <a href="https://github.com/denful/flake-file/blob/14e9d8273253aaa23477b3b2ac039db6922f307a/modules/import-tree.nix" target="_blank" rel="noopener"><code>import-tree</code></a>
+      and a default
+      <a href="https://github.com/denful/flake-file/blob/14e9d8273253aaa23477b3b2ac039db6922f307a/modules/dendritic/nixpkgs.nix" target="_blank" rel="noopener"><code>nixpkgs</code></a> URL.
+    </p>
+    <p>
+      Every one of those is set with <code>lib.mkDefault</code>. This is the merging rule from
+      <a href="./0001-flakes-and-modules-in-nix-config.html">Lesson 0001</a> at work: upstream offers a default nixpkgs URL,
+      your <code>modules/flake/nixpkgs.nix</code> sets <code>nixos-unstable</code> as a plain value, and the plain value wins without a conflict.
+    </p>
+
+    <h2>2. How Modules Get Found: import-tree</h2>
+    <p>
+      Line 4 of <code>flake.nix</code> calls <code>inputs.import-tree ./modules</code>. The rules
+      (<a href="https://import-tree.oeiuwq.com" target="_blank" rel="noopener">import-tree docs</a>) are short:
+    </p>
+    <ul>
+      <li>Every <code>.nix</code> file under <code>modules/</code> is imported, at any depth. There is no import list to maintain.</li>
+      <li>Other files are left alone. Your Lua, KDL, <code>.age</code> and PNG files under <code>modules/</code> are never imported.</li>
+      <li>Any path containing <code>/_</code> is skipped. Use it for helper files that are not modules. This repo has none today.</li>
+    </ul>
+    <p>
+      One consequence: every <code>.nix</code> file you put under <code>modules/</code> must be a valid flake-parts module, because it will be imported.
+    </p>
+
+    <h2>3. Reading Your Flake with <code>nix eval</code></h2>
+    <p>Lesson 0001 asked you to run this without explaining it. Here it is in three parts:</p>
+    <pre><code>nix eval  .#nixosConfigurations  --apply builtins.attrNames</code></pre>
+    <table>
+      <thead><tr><th>Part</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>nix eval</code></td><td>Compute a Nix value and print it (<a href="https://nixos.org/manual/nix/stable/command-ref/new-cli/nix3-eval.html" target="_blank" rel="noopener">manual</a>). It does not build or activate your system. Like other Nix commands, it can update <code>flake.lock</code> if an input is not pinned yet.</td></tr>
+        <tr><td><code>.#nixosConfigurations</code></td><td>In the flake in this directory (<code>.</code>), take the output named <code>nixosConfigurations</code>: a set with one entry per machine.</td></tr>
+        <tr><td><code>--apply builtins.attrNames</code></td><td>Pass the value through a function before printing. <code>builtins.attrNames</code> returns only the keys of a set.</td></tr>
+      </tbody>
+    </table>
+    <p>
+      Without <code>--apply</code>, Nix would try to print whole NixOS systems. With it you get <code>[ "tommy-thinkpad" ]</code>.
+      That name is not in <code>flake.nix</code>. It comes from <code>modules/hosts/tommy-thinkpad/default.nix</code>, which import-tree found.
+      A homelab host you add later should appear in this list.
+    </p>
+    <p>You can also follow the path down to a single value:</p>
+    <pre><code>nix eval .#nixosConfigurations.tommy-thinkpad.config.networking.hostName
+"tommy-thinkpad"</code></pre>
+
+    <h2>4. The Workflow</h2>
+    <div class="diagram">1. Edit or create a module with  flake-file.inputs.&lt;name&gt;
+2. New file?   git add -N &lt;path&gt;      (or Nix cannot see it)
+3. just write-flake                   (regenerates flake.nix)
+4. git diff flake.nix                 (check the result)
+5. Next Nix command pins the input in flake.lock</div>
+    <p>
+      There is a safety net. The flake has a check named <code>check-flake-file</code> that fails, and prints the missing lines,
+      when <code>flake.nix</code> is out of date with the modules. This is also on the
+      <a href="./reference/glossary.html">Glossary</a> page.
+    </p>
+
+    <h2>5. Retrieval Practice</h2>
+    <p>Answer from memory first. Three of these reach back to Lesson 0001.</p>
+
+    <div class="quiz" data-quiz>
+      <div class="quiz-question" data-answer="2" data-explanation="Inputs are declared with flake-file.inputs in the module that uses them. flake.nix is generated and must not be edited.">
+        <p class="quiz-prompt">1. A homelab service needs a new flake input. Where do you declare it?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Inside flake.nix under the inputs attribute set.</button>
+          <button class="quiz-choice" type="button">Inside flake.lock next to the pinned revisions.</button>
+          <button class="quiz-choice" type="button">Inside the module that uses that input.</button>
+          <button class="quiz-choice" type="button">Inside the justfile beside the write-flake recipe.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="0" data-explanation="--apply passes the value through a function before printing, and builtins.attrNames returns only the keys.">
+        <p class="quiz-prompt">2. In <code>nix eval .#nixosConfigurations --apply builtins.attrNames</code>, what does the <code>--apply</code> part do?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Prints only the keys of the set.</button>
+          <button class="quiz-choice" type="button">Builds every host found in the set.</button>
+          <button class="quiz-choice" type="button">Writes all host names into flake.lock file.</button>
+          <button class="quiz-choice" type="button">Checks each host for stale flake inputs.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="3" data-explanation="Nix only sees Git-tracked files, so the new module does not exist as far as the generator is concerned. Nothing changes and nothing warns you.">
+        <p class="quiz-prompt">3. You create a new module with an input and run <code>just write-flake</code>, but forget <code>git add -N</code>. What happens?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Fails with a missing file error message.</button>
+          <button class="quiz-choice" type="button">Adds the input but skips the lock.</button>
+          <button class="quiz-choice" type="button">Warns that an untracked module was found.</button>
+          <button class="quiz-choice" type="button">Leaves flake.nix unchanged and reports no error.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="1" data-explanation="lib.mkDefault marks a value as low priority, so a plain value set elsewhere replaces it without a conflict.">
+        <p class="quiz-prompt">4. Upstream sets <code>nixpkgs.url</code> with <code>lib.mkDefault</code>. Your module sets it as a plain value. What is the result?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Evaluation fails on two conflicting URL values.</button>
+          <button class="quiz-choice" type="button">Your plain value wins over the default.</button>
+          <button class="quiz-choice" type="button">The upstream default wins over your value.</button>
+          <button class="quiz-choice" type="button">Both URLs become two separate flake.nix inputs.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="import-tree skips any path containing /_ so the _lib directory is ignored. The other three are ordinary .nix files and are imported.">
+        <p class="quiz-prompt">5. Which of these paths would import-tree skip?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">modules/nix/cache.nix</button>
+          <button class="quiz-choice" type="button">modules/hosts/tommy-thinkpad/disk.nix</button>
+          <button class="quiz-choice" type="button">modules/desktop/_lib/helpers.nix</button>
+          <button class="quiz-choice" type="button">modules/default.nix</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="0" data-explanation="write-flake only writes flake.nix. The next Nix command that evaluates the flake notices the new input and adds it to flake.lock.">
+        <p class="quiz-prompt">6. <code>just write-flake</code> has added an input to <code>flake.nix</code>. When does <code>flake.lock</code> get its entry?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">When the next Nix command evaluates it.</button>
+          <button class="quiz-choice" type="button">Immediately, because write-flake pins the revision itself.</button>
+          <button class="quiz-choice" type="button">Never, until you run just update manually.</button>
+          <button class="quiz-choice" type="button">Only after the change has been committed.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-summary">
+        <span data-quiz-score></span>
+        <button class="quiz-reset" type="button" data-quiz-reset>Reset quiz</button>
+      </div>
+    </div>
+
+    <h2>6. Hands-On: Add an Input, Then Remove It (5 Minutes)</h2>
+    <p>
+      Run these from the repo root. Nothing is committed, and the last step puts everything back.
+      The expected results below were produced by running these exact steps on this repo on 2026-12-06.
+    </p>
+
+    <h3>Step 0: start clean</h3>
+    <pre><code>git status --short flake.nix flake.lock modules</code></pre>
+    <p class="code-caption">Expected: no output. If anything is listed, stop and ask before continuing.</p>
+
+    <h3>Step 1: regenerating changes nothing</h3>
+    <pre><code>just write-flake
+git diff --stat</code></pre>
+    <p class="code-caption">Expected: <code>git diff --stat</code> prints nothing. The file on disk already matches the modules.</p>
+
+    <h3>Step 2: an untracked module is invisible</h3>
+    <p>Create <code>modules/scratch.nix</code> with this content:</p>
+    <pre><code>{
+  flake-file.inputs.scratch-demo.url = "github:nix-systems/default";
+}</code></pre>
+    <pre><code>just write-flake
+git diff --stat</code></pre>
+    <p class="code-caption">Expected: still nothing, and no error. Nix cannot see the file yet.</p>
+
+    <h3>Step 3: tell Git about it, then regenerate</h3>
+    <pre><code>git add -N modules/scratch.nix
+just write-flake
+git diff flake.nix</code></pre>
+    <p class="code-caption">Expected: exactly one added line, placed alphabetically before <code>tactical-rmm</code>:</p>
+    <pre><code>+    scratch-demo.url = "github:nix-systems/default";</code></pre>
+
+    <h3>Step 4: watch the lock file pin it</h3>
+    <pre><code>nix flake metadata | grep scratch-demo
+git diff --stat flake.lock</code></pre>
+    <p class="code-caption">Expected: one line naming <code>scratch-demo</code> with a commit hash, then <code>flake.lock | 16 ++++++++++++++++</code>.</p>
+
+    <h3>Step 5: put everything back</h3>
+    <pre><code>git reset -q -- modules/scratch.nix
+rm modules/scratch.nix
+just write-flake
+git status --short</code></pre>
+    <p class="code-caption">Expected: <code>flake.nix</code> is restored, but <code>flake.lock</code> still shows as modified (<code>M flake.lock</code>).</p>
+    <pre><code>nix flake metadata > /dev/null
+git status --short flake.nix flake.lock modules</code></pre>
+    <p class="code-caption">Expected: no output. The next Nix command removed the unused entry from the lock file.</p>
+
+    <ul class="checklist">
+      <li>
+        <input type="checkbox" id="done-1">
+        <label for="done-1">I saw <code>flake.nix</code> stay unchanged until I ran <code>git add -N</code>.</label>
+      </li>
+      <li>
+        <input type="checkbox" id="done-2">
+        <label for="done-2">I saw one line appear in <code>flake.nix</code> and sixteen in <code>flake.lock</code>.</label>
+      </li>
+      <li>
+        <input type="checkbox" id="done-3">
+        <label for="done-3">My last <code>git status</code> for those paths printed nothing.</label>
+      </li>
+    </ul>
+
+    <h2>Recommended Primary Source</h2>
+    <p>
+      Read the <a href="https://flake-file.denful.dev" target="_blank" rel="noopener">flake-file documentation</a>, starting with
+      &ldquo;What is flake-file?&rdquo;. It is written by the library's author and covers the options this repo uses.
+    </p>
+
+    <footer class="lesson-footer">
+      <p>
+        <strong>Questions or anything unclear?</strong> Ask your teacher (the agent). Tell me your quiz score and whether any step printed something
+        different from the expected result. Next is <strong>Lesson 0003: the dendritic pattern and aspects</strong>, where the
+        <code>flake.modules.homeManager.nix</code> line from section 1 gets explained.
+      </p>
+    </footer>
+  </main>
+
+  <script src="./assets/quiz.js"></script>
+  <script src="./assets/highlight.js" defer></script>
+</body>
+</html>
