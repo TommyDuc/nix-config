@@ -22,10 +22,10 @@
       settings = {
         update = "disable";
         default_agent = "plan";
-        model = "github-copilot/claude-fable-5.2#medium";
+        model = "github-copilot/gemini-4-neon#medium";
         agents = {
-          plan.model = "github-copilot/claude-fable-5.2#medium";
-          build.model = "github-copilot/claude-fable-5.2#medium";
+          plan.model = "github-copilot/gemini-4-neon#medium";
+          build.model = "github-copilot/gemini-4-neon#medium";
         };
         # Last matching rule wins
         permissions = [
