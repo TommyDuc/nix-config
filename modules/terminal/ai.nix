@@ -85,6 +85,7 @@
       skills = {
         generic-commits = ./opencode/skills/generic-commits;
         nix-version-check = ./opencode/skills/nix-version-check;
+        teach = ./opencode/vendor/mattpocock-skills/teach;
         update-nvim-plugins = ./opencode/skills/update-nvim-plugins;
       };
     };
