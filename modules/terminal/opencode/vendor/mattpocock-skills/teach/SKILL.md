@@ -70,9 +70,10 @@ Match the shared stylesheet and widget conventions across every lesson:
 - **Mission `.callout`**: "Why This Matters for Your Mission" tying the lesson directly to `./lessons/MISSION.md`.
 - **Numbered knowledge sections** (`<h2>1. ...</h2>`): concise prose, ASCII `.diagram` boxes, `<pre><code>` blocks with `.code-caption`, tables, and inline citations (`target="_blank" rel="noopener"`).
 - **Retrieval Practice**: `<div class="quiz" data-quiz>` mixing questions on the new topic with spaced recall from earlier lessons.
-- **Timed Hands-On Check**: e.g., `Hands-On (5 Minutes)` with step-by-step instructions, real expected outputs, and an interactive `<ul class="checklist">`.
+- **Timed Hands-On Check**: e.g., `Hands-On (5 Minutes)` with step-by-step instructions, real expected outputs, and an interactive `<ul class="checklist">`. When a step or the exercise calls for observations, pasted command output, or questions, add a comment textbox with `<textarea class="hands-on-note" data-hands-on-note>` (either nested inside a checklist `<li>` or standalone in a `<div class="hands-on-note-group">` with a `<label>` or `data-label`).
 - **Recommended Primary Source**: one high-quality, high-trust resource to read or watch.
-- **`<footer class="lesson-footer">`**: reminder to ask follow-up questions to the agent, share their copied quiz results and hands-on outcome, and a preview of the next lesson.
+- **Lesson Results (injected automatically)**: `quiz.js` inserts a **Collect results** + **Copy to clipboard** panel at the bottom of `<main>` (right before `<footer class="lesson-footer">`) that gathers the quiz score/answers, the hands-on checklist state, and any filled comment textboxes into a single Markdown report.
+- **`<footer class="lesson-footer">`**: reminder to ask follow-up questions to the agent, click **Collect results** / **Copy to clipboard** above to paste their quiz and hands-on results into chat, and a preview of the next lesson.
 
 If possible, open the lesson file for the user (or share its relative URL when they serve `./lessons/` locally).
 
@@ -83,7 +84,7 @@ Lessons and references are built from reusable **components** stored in `./lesso
 Starter templates live in this skill's `./assets/` folder:
 
 - [`./assets/style.css`](./assets/style.css): Warm charcoal dark theme by default (sans-serif typography, cream-yellow headings, sage-green inline link pills, rose accents, dark charcoal code blocks, `.tok-*` syntax token variables) with light-paper `@media print` styling.
-- [`./assets/quiz.js`](./assets/quiz.js): Interactive retrieval-practice widget for `[data-quiz]` blocks (`.quiz-question` with `data-answer` and `data-explanation`, `.quiz-choice`, `.quiz-feedback`, `[data-quiz-score]`, `[data-quiz-reset]`). Automatically injects a **Collect results** button and **Copy to clipboard** panel that exports structured Markdown results for the learner to paste back to the agent.
+- [`./assets/quiz.js`](./assets/quiz.js): Interactive retrieval-practice quiz and lesson results collector. Handles `[data-quiz]` blocks (`.quiz-question` with `data-answer` and `data-explanation`, `.quiz-choice`, `.quiz-feedback`, `[data-quiz-score]`, `[data-quiz-reset]`) and injects a bottom-of-page `.lesson-results` panel (before `<footer class="lesson-footer">`) with **Collect results** and **Copy to clipboard** buttons that export one Markdown report covering quiz answers, `.checklist` items, and any filled `[data-hands-on-note]` comment textboxes.
 
 When initializing a workspace, copy those starter files into `./lessons/assets/`. For code or CLI topics, add a lightweight zero-dependency `./lessons/assets/highlight.js` (loaded with `<script src="./assets/highlight.js" defer></script>`) tailored to the topic's language and commands using the `.tok-*` classes already styled in `style.css`.
 
@@ -132,7 +133,7 @@ Each of these should be based on a **feedback loop**, where the user receives fe
 
 - **Quizzes**: Each answer should be roughly the same number of words (and characters, if possible). Vary which position holds the correct answer across questions. Don't give the user any clues about the answer through formatting or order. Include spaced recall questions from prior lessons.
 - **Verified hands-on steps**: Dry-run every hands-on command in the exact order the learner will execute it and include the real expected output in the lesson. If a dry-run temporarily modifies workspace files, get permission first, back up or verify clean restoration, and never commit or push.
-- **Evidence over self-report**: Ask the learner for their actual quiz results (using the widget's **Collect results** -> **Copy to clipboard** output) and hands-on results before treating concepts as mastered or writing a learning record.
+- **Evidence over self-report**: Ask the learner to paste their unified bottom-of-page **Collect results** output (covering quiz answers, hands-on checklist, and any comment box notes) before treating concepts as mastered or writing a learning record.
 
 ## Acquiring Wisdom
 
