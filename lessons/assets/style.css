@@ -1,4 +1,4 @@
-/* Warm charcoal interactive-guide stylesheet for nix-config lessons & references */
+/* Warm charcoal interactive-guide stylesheet for lessons & references */
 :root {
   --bg: #2b2926;
   --surface: #35322e;
@@ -488,7 +488,8 @@ th {
   color: var(--ok);
 }
 
-.quiz-results {
+.quiz-results,
+.lesson-results {
   margin-top: 0.9rem;
   padding: 0.95rem 1.1rem;
   background: var(--surface);
@@ -496,15 +497,27 @@ th {
   border-radius: 10px;
 }
 
-.quiz-results-header {
+.lesson-results {
+  margin-top: 2.25rem;
+}
+
+.quiz-results-header,
+.lesson-results-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 0.75rem;
-  margin-bottom: 0.65rem;
 }
 
-.quiz-results-title {
+.lesson-results-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.quiz-results-title,
+.lesson-results-title {
   font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -513,14 +526,14 @@ th {
 }
 
 .quiz-results-output {
-  margin: 0;
+  margin: 0.75rem 0 0;
   font-size: 0.83rem;
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--fg);
 }
 
-/* Hands-on Checklist */
+/* Hands-on Checklist & Comment Notes */
 .checklist {
   list-style: none;
   padding: 0;
@@ -534,13 +547,61 @@ th {
   border: 1px solid var(--border);
   border-radius: 8px;
   display: flex;
-  gap: 0.7rem;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.7rem;
   align-items: flex-start;
 }
 
 .checklist input[type="checkbox"] {
   margin-top: 0.35rem;
   accent-color: var(--pill-fg);
+}
+
+.checklist li > label {
+  flex: 1 1 0;
+}
+
+.hands-on-note-group {
+  margin: 1rem 0 1.5rem;
+}
+
+.hands-on-note-group label {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--heading);
+  margin-bottom: 0.45rem;
+}
+
+.hands-on-note {
+  width: 100%;
+  min-height: 4.2rem;
+  padding: 0.6rem 0.8rem;
+  font-family: inherit;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--fg);
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  resize: vertical;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.hands-on-note::placeholder {
+  color: var(--muted);
+}
+
+.hands-on-note:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(217, 124, 147, 0.2);
+}
+
+.checklist li .hands-on-note {
+  flex: 1 0 100%;
+  min-height: 3.4rem;
+  margin-top: 0.2rem;
 }
 
 /* Footer / Teacher Reminder */
@@ -596,7 +657,8 @@ footer.lesson-footer p:last-child {
   nav.course-nav,
   .quiz-reset,
   .quiz-collect,
-  .quiz-results {
+  .quiz-results,
+  .lesson-results {
     display: none;
   }
   .callout,

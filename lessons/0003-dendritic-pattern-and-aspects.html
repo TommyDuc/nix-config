@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 0003 — The Dendritic Pattern &amp; Aspects</title>
+  <link rel="stylesheet" href="./assets/style.css">
+</head>
+<body>
+  <nav class="course-nav">
+    <span class="nav-title">nix-config Course</span>
+    <a href="./0001-flakes-and-modules-in-nix-config.html">0001: Flakes &amp; Modules</a>
+    <a href="./0002-where-flake-nix-comes-from.html">0002: Where flake.nix Comes From</a>
+    <a href="./0003-dendritic-pattern-and-aspects.html"><strong>0003: Dendritic &amp; Aspects</strong></a>
+    <a href="./reference/glossary.html">Glossary</a>
+  </nav>
+
+  <main>
+    <header class="lesson-header">
+      <p class="lesson-kicker">Lesson 0003 &middot; Dendritic Pattern &amp; Aspects</p>
+      <h1>The Dendritic Pattern &amp; Aspects</h1>
+      <p class="subtitle">Trace how separate files under <code>modules/</code> merge into named aspects and compose into a host.</p>
+    </header>
+
+    <div class="callout">
+      <div class="callout-title">Why This Matters for Your Mission</div>
+      <p>When you add a homelab service or read any file in <code>modules/</code>, you need to know where its NixOS and Home Manager pieces go, how multiple files merge without an import list, and how a host chooses which aspects to include.</p>
+    </div>
+
+    <h2>1. What &ldquo;Dendritic&rdquo; Means</h2>
+    <p>
+      In a typical Nix repo, you separate files by target platform: one tree for NixOS modules, another for Home Manager modules.
+      The <a href="https://github.com/mightyiam/dendritic" target="_blank" rel="noopener">dendritic pattern</a> flips that around using two layers of the module system:
+    </p>
+    <ul>
+      <li><strong>Top-level modules:</strong> Every <code>.nix</code> file under <code>modules/</code> is a <code>flake-parts</code> module imported automatically by <code>import-tree</code>. Its file path names a feature for humans; it does <em>not</em> decide whether the file configures NixOS or Home Manager.</li>
+      <li><strong>Lower-level modules:</strong> Actual NixOS and Home Manager configurations are stored as option values inside that top-level config, under <code>flake.modules.&lt;class&gt;.&lt;aspect&gt;</code>.</li>
+    </ul>
+    <p>
+      Because every file is a top-level module, a single feature file can configure both NixOS and Home Manager side by side.
+      Look at the entire <code>modules/nix/nix.nix</code>:
+    </p>
+
+    <pre><code># modules/nix/nix.nix  (lines 1-16, the whole file)
+{
+  flake.modules.homeManager.nix =
+    { pkgs, ... }:
+    {
+      home.packages = with pkgs; [
+        nh
+        nix-output-monitor
+        nvd
+      ];
+    };
+  flake.modules.nixos.nix =
+    { config, ... }:
+    {
+      nix.settings.trusted-users = [ config.user.username ];
+    };
+}</code></pre>
+    <p class="code-caption">One feature file sets both <code>homeManager.nix</code> (user packages) and <code>nixos.nix</code> (system trusted users).</p>
+
+    <h2>2. Aspects &amp; Merging Across Files</h2>
+    <p>
+      <code>flake.modules</code> is provided by
+      <a href="https://flake.parts/options/flake-parts-modules.html" target="_blank" rel="noopener"><code>flake-parts</code></a>.
+      Its outer key is the module <strong>class</strong> (<code>nixos</code> or <code>homeManager</code>), which adds basic type checking so a Home Manager module cannot accidentally be imported into a NixOS configuration.
+    </p>
+    <p>
+      Its inner key is the <strong>aspect</strong> name (such as <code>nix</code>, <code>terminal</code>, or <code>desktop</code>).
+      Each entry behaves like a <code>deferredModule</code>: when several files assign to the same <code>flake.modules.nixos.nix</code>, <code>flake-parts</code> merges them into one combined module automatically.
+    </p>
+
+    <pre><code># modules/nix/unfree.nix  (the whole file)
+{
+  flake.modules = {
+    nixos.nix.nixpkgs.config.allowUnfree = true;
+  };
+}</code></pre>
+    <p class="code-caption"><code>unfree.nix</code> contributes one option to <code>flake.modules.nixos.nix</code>.</p>
+
+    <pre><code># modules/nix/garbage-collect.nix  (lines 8-12)
+  flake.modules.nixos.nix = {
+    nix.extraOptions = ''
+      min-free = ${toString (1 * GB)}
+      max-free = ${toString (5 * GB)}
+    '';
+    # ...
+  };
+
+# modules/nix/direnv.nix  (lines 35-40)
+    nixos.nix = {
+      nix.extraOptions = ''
+        keep-outputs = true
+        keep-derivations = true
+      '';
+    };</code></pre>
+    <p class="code-caption">Two separate files set <code>nix.extraOptions</code> inside <code>flake.modules.nixos.nix</code>. Neither imports the other; both merge into the same aspect.</p>
+
+    <div class="diagram">modules/nix/nix.nix             ──┐
+modules/nix/unfree.nix          ──┼──► flake.modules.nixos.nix (merged aspect)
+modules/nix/garbage-collect.nix ──┤             │
+modules/nix/direnv.nix          ──┘             ▼
+                                   modules/default.nix (nixos.default.imports)
+                                                │
+                                                ▼
+                                   modules/hosts/tommy-thinkpad/default.nix</div>
+
+    <h2>3. Composing Aspects in <code>modules/default.nix</code></h2>
+    <p>
+      Defining <code>flake.modules.nixos.nix</code> publishes the aspect, but does not activate it on any machine by itself.
+      <code>modules/default.nix</code> bundles the aspects every normal machine should share into two umbrella aspects: <code>homeManager.default</code> and <code>nixos.default</code>.
+    </p>
+
+    <pre><code># modules/default.nix  (lines 1-27, the whole file)
+{ config, ... }:
+{
+  flake.modules = {
+    homeManager.default.imports = with config.flake.modules.homeManager; [
+      desktop
+      home
+      nix
+      programing
+      secrets
+      terminal
+      users
+      virtualisation
+    ];
+    nixos.default.imports = with config.flake.modules.nixos; [
+      desktop
+      home
+      locale
+      network
+      nix
+      secrets
+      system
+      terminal
+      users
+      virtualisation
+    ];
+  };
+}</code></pre>
+    <p class="code-caption"><code>with config.flake.modules.nixos; [ ... ]</code> pulls each merged aspect from the top-level <code>config</code>. Notice <code>programing</code> has one <code>m</code> and only exists on Home Manager.</p>
+
+    <p>
+      Just as important is what is <strong>not</strong> in <code>modules/default.nix</code>: <code>disk</code>, <code>tommy-thinkpad</code>, and <code>work</code>.
+      Hosts opt into those individually in <code>modules/hosts/&lt;hostname&gt;/default.nix</code>.
+      When you build a headless homelab server later, you can skip <code>work</code> and <code>desktop</code> and pick only the aspects that server needs.
+    </p>
+
+    <h2>4. Inspecting Aspects with <code>nix eval</code></h2>
+    <p>
+      Anything you set under <code>flake.modules</code> inside a <code>flake-parts</code> module becomes the top-level <code>.#modules</code> flake output.
+      In the hands-on below you will reuse <code>--apply builtins.attrNames</code> from Lesson 0002 and add one new flag:
+    </p>
+    <table>
+      <thead><tr><th>Piece</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>.#modules.nixos</code></td><td>The attribute set of every NixOS aspect published by this flake.</td></tr>
+        <tr><td><code>--raw</code></td><td>Print a string value directly without quotes, turning <code>\n</code> into real line breaks (<a href="https://nixos.org/manual/nix/stable/command-ref/new-cli/nix3-eval.html" target="_blank" rel="noopener">manual</a>).</td></tr>
+      </tbody>
+    </table>
+
+    <h2>5. Retrieval Practice</h2>
+    <p>Answer from memory first. Questions 3 and 5 revisit the two tricky steps from Lesson 0002.</p>
+
+    <div class="quiz" data-quiz>
+      <div class="quiz-question" data-answer="1" data-explanation="Every file under modules/ is a top-level flake-parts module, so one file can assign to both flake.modules.nixos.<aspect> and flake.modules.homeManager.<aspect>.">
+        <p class="quiz-prompt">1. Why can <code>modules/nix/nix.nix</code> configure both Home Manager packages and NixOS trusted users in one file?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Because Home Manager automatically reads every NixOS option.</button>
+          <button class="quiz-choice" type="button">Because it is a top-level module setting both classes.</button>
+          <button class="quiz-choice" type="button">Because import-tree splits each file into two outputs.</button>
+          <button class="quiz-choice" type="button">Because modules/nix/ is evaluated twice during every build.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="flake-parts merges all contributions written to the same flake.modules.<class>.<aspect> key automatically, with no import list between those files.">
+        <p class="quiz-prompt">2. Both <code>garbage-collect.nix</code> and <code>direnv.nix</code> set <code>flake.modules.nixos.nix</code>. What happens?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Evaluation fails with a duplicate aspect name error.</button>
+          <button class="quiz-choice" type="button">The alphabetically later file overwrites the earlier file.</button>
+          <button class="quiz-choice" type="button">Both contributions merge into one nixos.nix aspect.</button>
+          <button class="quiz-choice" type="button">Only the file listed in default.nix is kept.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="0" data-explanation="Flakes only see Git-tracked files. Until you run git add -N, the file is invisible to Nix, so just write-flake silently leaves flake.nix untouched.">
+        <p class="quiz-prompt">3. You create <code>modules/homelab/caddy.nix</code> with a new input and run <code>just write-flake</code> without <code>git add -N</code>. What happens?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Leaves flake.nix unchanged and prints no error.</button>
+          <button class="quiz-choice" type="button">Prints a warning about an untracked Nix file.</button>
+          <button class="quiz-choice" type="button">Adds the input to flake.nix and skips locking.</button>
+          <button class="quiz-choice" type="button">Fails immediately because the file is not staged.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="3" data-explanation="The outer key of flake.modules (nixos vs homeManager) declares the module class, so importing a Home Manager module into a NixOS config fails with a clear class error.">
+        <p class="quiz-prompt">4. What protection does separating <code>flake.modules.nixos</code> from <code>flake.modules.homeManager</code> give you?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">It prevents Home Manager from reading nixpkgs inputs.</button>
+          <button class="quiz-choice" type="button">It speeds up builds by skipping unused files.</button>
+          <button class="quiz-choice" type="button">It stops two files from editing one aspect.</button>
+          <button class="quiz-choice" type="button">It catches importing a module into the wrong class.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="just write-flake only regenerates flake.nix text. flake.lock is updated when the next Nix command evaluates the flake (such as nix flake metadata or just build).">
+        <p class="quiz-prompt">5. <code>just write-flake</code> just added a new input to <code>flake.nix</code>. When does <code>flake.lock</code> get updated?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Immediately, during the write-flake command itself.</button>
+          <button class="quiz-choice" type="button">Only after you run git commit on flake.nix.</button>
+          <button class="quiz-choice" type="button">When the next Nix command evaluates the flake.</button>
+          <button class="quiz-choice" type="button">Only when you run just update-all manually.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="1" data-explanation="modules/default.nix lists aspects shared by every default machine. Host-specific or optional aspects like work, disk, and tommy-thinkpad are imported per host.">
+        <p class="quiz-prompt">6. Why are <code>work</code> and <code>disk</code> absent from <code>modules/default.nix</code>?</p>
+        <div class="quiz-choices">
+          <button class="quiz-choice" type="button">Because import-tree skips directories containing host files.</button>
+          <button class="quiz-choice" type="button">Because each host opts into those aspects individually.</button>
+          <button class="quiz-choice" type="button">Because flake-parts automatically adds them to every host.</button>
+          <button class="quiz-choice" type="button">Because they are declared inside flake.nix instead.</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-summary">
+        <span data-quiz-score></span>
+        <button class="quiz-reset" type="button" data-quiz-reset>Reset quiz</button>
+      </div>
+    </div>
+
+    <h2>6. Hands-On: Trace Merged Aspects (5 Minutes)</h2>
+    <p>
+      These commands are read-only and do not modify any files. Run them from the repo root.
+      Expected outputs below were verified on this repo on 2026-12-08.
+    </p>
+
+    <h3>Step 1: list the module classes</h3>
+    <pre><code>nix eval .#modules --apply builtins.attrNames</code></pre>
+    <p class="code-caption">Expected:</p>
+    <pre><code>[ "homeManager" "nixos" ]</code></pre>
+
+    <h3>Step 2: list every NixOS and Home Manager aspect</h3>
+    <pre><code>nix eval .#modules.nixos --apply builtins.attrNames
+nix eval .#modules.homeManager --apply builtins.attrNames</code></pre>
+    <p class="code-caption">Expected (compare with <code>modules/default.nix</code> — spot the three extras in <code>nixos</code>: <code>disk</code>, <code>tommy-thinkpad</code>, <code>work</code>):</p>
+    <pre><code>[ "default" "desktop" "disk" "home" "locale" "network" "nix" "secrets" "system" "terminal" "tommy-thinkpad" "users" "virtualisation" "work" ]
+[ "default" "desktop" "home" "nix" "programing" "secrets" "terminal" "tommy-thinkpad" "users" "virtualisation" "work" ]</code></pre>
+
+    <h3>Step 3: prove two files merged into one option</h3>
+    <pre><code>nix eval .#nixosConfigurations.tommy-thinkpad.config.nix.extraOptions --raw</code></pre>
+    <p class="code-caption">Expected — lines 1&ndash;2 come from <code>modules/nix/garbage-collect.nix</code>, lines 4&ndash;5 come from <code>modules/nix/direnv.nix</code>, merged through <code>flake.modules.nixos.nix</code>:</p>
+    <pre><code>min-free = 1073741824
+max-free = 5368709120
+
+keep-outputs = true
+keep-derivations = true</code></pre>
+
+    <ul class="checklist">
+      <li>
+        <input type="checkbox" id="done-1">
+        <label for="done-1">I listed both module classes (<code>homeManager</code> and <code>nixos</code>) with <code>nix eval</code>.</label>
+      </li>
+      <li>
+        <input type="checkbox" id="done-2">
+        <label for="done-2">I compared <code>.#modules.nixos</code> against <code>modules/default.nix</code> and spotted <code>disk</code>, <code>tommy-thinkpad</code>, and <code>work</code>.</label>
+      </li>
+      <li>
+        <input type="checkbox" id="done-3">
+        <label for="done-3">I saw lines from both <code>garbage-collect.nix</code> and <code>direnv.nix</code> merged in <code>nix.extraOptions</code>.</label>
+      </li>
+    </ul>
+
+    <div class="hands-on-note-group">
+      <label for="hands-on-notes">Hands-on observations or questions (optional)</label>
+      <textarea id="hands-on-notes" class="hands-on-note" data-hands-on-note placeholder="Paste any unexpected output, observations, or questions to include in your results report..."></textarea>
+    </div>
+
+    <h2>Recommended Primary Source</h2>
+    <p>
+      Read <a href="https://github.com/mightyiam/dendritic#the-pattern" target="_blank" rel="noopener">mightyiam/dendritic — The Pattern</a>
+      and skim the <a href="https://flake.parts/options/flake-parts-modules.html" target="_blank" rel="noopener">flake-parts <code>flake.modules</code> reference</a>.
+      Together they explain why every file is a top-level module and how class checking works.
+    </p>
+
+    <footer class="lesson-footer">
+      <p>
+        <strong>Done with the quiz and hands-on?</strong> Click <strong>Collect results</strong> / <strong>Copy to clipboard</strong> directly above to paste your quiz answers, hands-on checklist, and notes into chat (and ask any follow-up questions).
+        Next is <strong>Lesson 0004: Home Manager &amp; Option Propagation</strong>, where we trace how <code>config.user.username</code> in <code>modules/nix/nix.nix</code> gets defined once and shared with Home Manager.
+      </p>
+    </footer>
+  </main>
+
+  <script src="./assets/quiz.js"></script>
+  <script src="./assets/highlight.js" defer></script>
+</body>
+</html>

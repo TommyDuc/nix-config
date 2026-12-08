@@ -11,7 +11,7 @@ High-trust primary sources grounding the lessons in this workspace.
 
 ## Dendritic Architecture (`flake-parts`, `flake-file`, `import-tree`)
 
-- **[flake.parts Documentation](https://flake.parts/)** — Official docs for `flake-parts` (`mkFlake`, `flake.modules`, and module-based flake composition).
+- **[flake.parts Documentation](https://flake.parts/)** — Official docs for `flake-parts` (`mkFlake`, `flake.modules`, and module-based flake composition). See also [`flake-parts.modules` reference](https://flake.parts/options/flake-parts-modules.html) for class checking and `flake.modules.<class>.<name>`.
 - **[denful/flake-file](https://github.com/denful/flake-file)** — The exact `flake-file` library used by this repo to generate `flake.nix` from `flake-file.inputs` and `flake-file.nixConfig`. When citing its source, use the revision pinned in `flake.lock`, not `main`.
 - **[flake-file documentation](https://flake-file.denful.dev)** — Author's docs site: why flake-file exists, `write-flake`, the sync check. Use for: anything about generating `flake.nix`.
 - **[denful/import-tree](https://github.com/denful/import-tree)** — The directory auto-importer used by this repo's `flake.nix` (`inputs.import-tree ./modules`).

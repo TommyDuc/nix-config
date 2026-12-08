@@ -4,13 +4,15 @@
 
 ## Current State of Learning
 
-- **Active Lesson**: `lessons/0002-where-flake-nix-comes-from.html` (*Where `flake.nix` Comes From*: flake-file, import-tree, `nix eval`, `just write-flake`)
-- **Status**: Delivered 2026-12-06; awaiting the learner's quiz score (6 questions) and hands-on result. Ask for the actual score, not a general impression.
-- **Lesson 0001**: Learner reported "all good" (self-report, no score) except the `nix eval ... --apply builtins.attrNames` step, which was not understood. Re-taught in chat and in Lesson 0002 section 3.
-- **Next ZPD Target**: `0003` — the dendritic pattern and aspects (`flake.modules.nixos.<aspect>`, `flake.modules.homeManager.<aspect>`, `modules/default.nix`). Re-check `nix eval` retention there.
+- **Active Lesson**: `lessons/0003-dendritic-pattern-and-aspects.html` (*The Dendritic Pattern & Aspects*: top-level vs lower-level modules, `flake.modules.<class>.<aspect>`, cross-file merging, `modules/default.nix`, `nix eval --raw`)
+- **Status**: Delivered 2026-12-08; awaiting the learner's quiz results (copied from widget) and hands-on outcome.
+- **Lesson 0002**: Completed 2026-12-08 — Quiz **4 / 6** (`flake-file.inputs`, `nix eval --apply`, `lib.mkDefault`, `/_` skip solid; missed silent no-op without `git add -N` and `write-flake` vs `flake.lock` timing). Hands-on reported "went well". Both missed concepts are spaced into Lesson 0003 Q3 and Q5.
+- **Lesson 0001**: Learner reported "all good" (self-report, no score) except `nix eval ... --apply builtins.attrNames`, which was re-taught in Lesson 0002 and answered correctly on the Lesson 0002 quiz.
+- **Next ZPD Target**: `0004` — Home Manager & Option Propagation (`modules/home/home-manager.nix`, `modules/users/options.nix`, `modules/home/propagate.nix`).
 - **Learning Records**:
   - `lessons/learning-records/0001-baseline-and-mission.md`
   - `lessons/learning-records/0002-cli-syntax-needs-unpacking.md`
+  - `lessons/learning-records/0003-flake-file-workflow-and-eval-retention.md`
 
 ## Verified Repository Findings
 
@@ -41,6 +43,15 @@ Inspected files in `/home/tommy/projects/nix-config`:
   - Cleanup order matters: after removing the module and running `write-flake`, `flake.lock` stays modified until the next Nix command removes the unused node.
 - **Open note for Lesson 0003**: the flake-file README says the official dendritic repo no longer considers Den "Dendritic". Read `mightyiam/dendritic` before describing what the term means.
 
+### Dendritic pattern & aspects (verified for Lesson 0003 on 2026-12-08)
+
+- **Primary sources checked**: `mightyiam/dendritic` README (every non-entry `.nix` file is a top-level module; lower-level modules stored as option values and merged via `deferredModule`) and `flake.parts/options/flake-parts-modules.html` (`flake.modules.<class>.<name>` adds class type-checking).
+- **Verified `nix eval` outputs**:
+  - `nix eval .#modules --apply builtins.attrNames` → `[ "homeManager" "nixos" ]`
+  - `nix eval .#modules.nixos --apply builtins.attrNames` → 14 aspects (`default`, 10 default aspects, plus host-opted `disk`, `tommy-thinkpad`, `work`)
+  - `nix eval .#modules.homeManager --apply builtins.attrNames` → 11 aspects (`default`, 8 default aspects, plus `tommy-thinkpad`, `work`)
+  - `nix eval .#nixosConfigurations.tommy-thinkpad.config.nix.extraOptions --raw` → prints lines from both `modules/nix/garbage-collect.nix` (`min-free`/`max-free`) and `modules/nix/direnv.nix` (`keep-outputs`/`keep-derivations`) merged together.
+
 ### Environment notes
 
 - The learner serves `lessons/` from a local web server (its log is `nohup.out` in the repo root, untracked, not created by the agent). Keep all lesson links relative. Do not delete `nohup.out`.
@@ -51,8 +62,8 @@ Inspected files in `/home/tommy/projects/nix-config`:
 | # | Topic | Status | File |
 | :- | :---- | :----- | :--- |
 | 0001 | Flakes & the Module System | Done (self-reported, no score) | `lessons/0001-flakes-and-modules-in-nix-config.html` |
-| 0002 | `flake-file` & `import-tree` | Delivered, awaiting results | `lessons/0002-where-flake-nix-comes-from.html` |
-| 0003 | Dendritic Pattern & Aspects | Planned | — |
+| 0002 | `flake-file` & `import-tree` | Done (4/6 quiz + hands-on) | `lessons/0002-where-flake-nix-comes-from.html` |
+| 0003 | Dendritic Pattern & Aspects | Delivered, awaiting results | `lessons/0003-dendritic-pattern-and-aspects.html` |
 | 0004 | Home Manager & Option Propagation | Planned | — |
 | 0005 | Host Assembly (`modules/hosts/<host>/`) | Planned | — |
 | 0006 | Test VMs & Homelab Scaffolding | Planned | — |
@@ -77,8 +88,10 @@ All teaching files live inside `lessons/`:
 - `lessons/reference/glossary.html` (printable quick-reference glossary)
 - `lessons/learning-records/0001-baseline-and-mission.md`
 - `lessons/learning-records/0002-cli-syntax-needs-unpacking.md`
+- `lessons/learning-records/0003-flake-file-workflow-and-eval-retention.md`
 - `lessons/0001-flakes-and-modules-in-nix-config.html`
 - `lessons/0002-where-flake-nix-comes-from.html`
+- `lessons/0003-dendritic-pattern-and-aspects.html`
 
 ## Session Log
 
@@ -93,3 +106,8 @@ All teaching files live inside `lessons/`:
   - Authored Lesson 0002, extended the glossary and `RESOURCES.md`.
   - **Known debt**: `MISSION.md`, `RESOURCES.md` and learning record 0001 were written in session 1 without reading the teach skill's `*-FORMAT.md` templates and do not match them. Learning record 0002 does. Offer to reformat the others.
   - **Pending next**: Get the learner's Lesson 0002 quiz score and hands-on result, record what it shows, then author Lesson 0003.
+- **2026-12-08 (Session 2)**:
+  - Recorded Lesson 0002 results (quiz 4/6, hands-on passed) in `lessons/learning-records/0003-flake-file-workflow-and-eval-retention.md`.
+  - Verified `mightyiam/dendritic` and `flake.parts/options/flake-parts-modules.html`, plus dry-ran all read-only `nix eval` commands for Lesson 0003.
+  - Authored `lessons/0003-dendritic-pattern-and-aspects.html` with spaced recall for both Lesson 0002 misses, updated `lessons/reference/glossary.html`, and synced nav bars across all lessons.
+  - **Pending next**: Get the learner's Lesson 0003 quiz results (from quiz widget) and hands-on outcome, then author Lesson 0004.

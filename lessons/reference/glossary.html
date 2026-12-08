@@ -11,6 +11,7 @@
     <span class="nav-title">nix-config Course</span>
     <a href="../0001-flakes-and-modules-in-nix-config.html">Lesson 0001</a>
     <a href="../0002-where-flake-nix-comes-from.html">Lesson 0002</a>
+    <a href="../0003-dendritic-pattern-and-aspects.html">Lesson 0003</a>
     <a href="./glossary.html"><strong>Glossary</strong></a>
   </nav>
 
@@ -52,7 +53,7 @@
         </tr>
         <tr>
           <td><strong><code>nix eval</code></strong></td>
-          <td>Computes a value and prints it without building your system. <code>.#name</code> picks a flake output; <code>--apply f</code> passes the value through a function first, e.g. <code>nix eval .#nixosConfigurations --apply builtins.attrNames</code> lists the hosts.</td>
+          <td>Computes a value and prints it without building your system. <code>.#name</code> picks a flake output; <code>--apply f</code> passes the value through a function first (e.g. <code>builtins.attrNames</code>); <code>--raw</code> prints a string without quotes and expands <code>\n</code> into real newlines.</td>
         </tr>
       </tbody>
     </table>
@@ -105,6 +106,18 @@
         <tr>
           <td><strong>Aspect (Dendritic)</strong></td>
           <td>A named slice of configuration such as <code>flake.modules.nixos.terminal</code> or <code>flake.modules.homeManager.terminal</code> that merges contributions from multiple files.</td>
+        </tr>
+        <tr>
+          <td><strong>Top-level vs Lower-level Module</strong></td>
+          <td>In the dendritic pattern, every <code>.nix</code> file under <code>modules/</code> is a top-level <code>flake-parts</code> module; lower-level modules (NixOS, Home Manager) are stored as option values inside it under <code>flake.modules</code>.</td>
+        </tr>
+        <tr>
+          <td><strong><code>flake.modules.&lt;class&gt;.&lt;aspect&gt;</code></strong></td>
+          <td>The <code>flake-parts</code> option that publishes merged modules (exposed as <code>.#modules</code>). The outer key declares the module <strong>class</strong> (<code>nixos</code> or <code>homeManager</code>) for type checking; the inner key is the aspect name.</td>
+        </tr>
+        <tr>
+          <td><strong><code>deferredModule</code></strong></td>
+          <td>The Nixpkgs module-system option type that merges multiple module definitions assigned to the same attribute into one combined module, evaluated later by a host or user config.</td>
         </tr>
       </tbody>
     </table>
