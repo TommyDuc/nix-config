@@ -138,8 +138,8 @@ end, { silent = true, noremap = true, expr = true, replace_keycodes = true })
 vim.diagnostic.config({
 	update_in_insert = false,
 	severity_sort = true,
-	virtual_text = false,
-	virtual_lines = true,
+	virtual_text = true,
+	virtual_lines = false,
 	jump = {
 		float = true,
 	},
