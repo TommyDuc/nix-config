@@ -642,6 +642,41 @@ vim.lsp.config("lua_ls", {
 	},
 })
 
+-- Configure nixd so `gd` and completions resolve nixpkgs plus the NixOS,
+-- Home Manager, and flake-parts options from this host's flake (without this,
+-- nixd falls back to `<nixpkgs>` NixOS options only).
+--
+-- Home Manager options are extracted with `getSubOptions []` because HM runs
+-- as a NixOS module rather than a standalone `homeConfigurations` output, and
+-- `debug.options` exposes flake-parts top-level options (e.g. `flake.modules`).
+local nix_config_flake = string.format('(builtins.getFlake "%s")', vim.fn.expand("~/projects/nix-config"))
+local nix_host = vim.uv.os_gethostname()
+
+vim.lsp.config("nixd", {
+	settings = {
+		nixd = {
+			nixpkgs = {
+				expr = "import <nixpkgs> { }",
+			},
+			options = {
+				nixos = {
+					expr = string.format('%s.nixosConfigurations."%s".options', nix_config_flake, nix_host),
+				},
+				home_manager = {
+					expr = string.format(
+						'%s.nixosConfigurations."%s".options.home-manager.users.type.getSubOptions []',
+						nix_config_flake,
+						nix_host
+					),
+				},
+				flake_parts = {
+					expr = string.format("%s.debug.options", nix_config_flake),
+				},
+			},
+		},
+	},
+})
+
 vim.lsp.enable({
 	"basedpyright",
 	"bashls",
