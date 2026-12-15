@@ -21,6 +21,7 @@
         initContent = ''
           bindkey '^H' backward-kill-word
           bindkey '5~' kill-word
+          bindkey '^ ' autosuggest-accept
 
           tere() {
             local result
