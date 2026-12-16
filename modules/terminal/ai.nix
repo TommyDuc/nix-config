@@ -1,3 +1,4 @@
+{ lib, ... }:
 {
   flake.modules.homeManager.terminal = {
     home.shellAliases = {
@@ -26,6 +27,11 @@
         agents = {
           plan.model = "github-copilot/claude-fable-5.2#medium";
           build.model = "github-copilot/claude-fable-5.2#medium";
+        };
+        mcp.servers.atlassian = {
+          type = "remote";
+          url = "https://mcp.atlassian.com/v2/mcp";
+          disabled = lib.mkDefault true;
         };
         # Last matching rule wins
         permissions = [
